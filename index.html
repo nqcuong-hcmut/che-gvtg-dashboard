@@ -147,6 +147,8 @@ window.dash = (function () {
 .gv .callout{border-left-color:var(--color-warn);background:color-mix(in srgb,var(--color-warn) 10%,var(--color-panel))}
 .gv .sw.g{border-radius:50%}
 @media print{.gv .controls,.gv .nav{display:none}.gv .tw{overflow:visible}}
+.gv .nav a[aria-current="page"]{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
+.gv section[hidden]{display:none}
 </style>
 
 <div class="gv">
@@ -662,6 +664,30 @@ dash.draw('lsbody', (tb) => {
     tb.append(tr);
   });
 });
+</script>
+
+<script>
+// ---------- tabs: "Tổng quan" shows every section, the other tabs show only their own ----------
+(function () {
+  const secs = Array.from(document.querySelectorAll('.gv > section'));
+  const links = Array.from(document.querySelectorAll('.gv .nav a'));
+  function show(id) {
+    if (!secs.some((s) => s.id === id)) id = 'sec-tongquan';
+    const all = id === 'sec-tongquan';
+    secs.forEach((s) => { s.hidden = !(all || s.id === id); });
+    links.forEach((a) => { if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if (all && window.dash) dash.draw('phu');
+  }
+  links.forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const id = a.getAttribute('href').slice(1);
+    try { history.replaceState(null, '', '#' + id); } catch (err) {}
+    show(id); window.scrollTo(0, 0);
+  }));
+  show((location.hash || '').slice(1));
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  window.addEventListener('load', () => { if (location.hash) setTimeout(() => window.scrollTo(0, 0), 0); });
+})();
 </script>
 
 <script>document.getElementById("built").textContent = window.GV_BUILT;</script>
