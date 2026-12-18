@@ -668,14 +668,14 @@ dash.draw('lsbody', (tb) => {
 </script>
 
 <script>
-// ---------- tabs: "Tổng quan" shows every section, the other tabs show only their own ----------
+// ---------- tabs: each tab shows only its own section; "Tổng quan" is the summary (cards and chart) ----------
 (function () {
   const secs = Array.from(document.querySelectorAll('.gv > section'));
   const links = Array.from(document.querySelectorAll('.gv .nav a'));
   function show(id) {
     if (!secs.some((s) => s.id === id)) id = 'sec-tongquan';
     const all = id === 'sec-tongquan';
-    secs.forEach((s) => { s.hidden = !(all || s.id === id); });
+    secs.forEach((s) => { s.hidden = s.id !== id; });
     links.forEach((a) => { if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (all && window.dash) dash.draw('phu');
   }
