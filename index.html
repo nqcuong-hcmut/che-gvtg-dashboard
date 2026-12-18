@@ -306,14 +306,7 @@ window.dash = (function () {
     </div>
   </section>
 
-  <details class="card" id="cach-cap-nhat">
-    <summary>Cách cập nhật trang này</summary>
-    <ol class="todo" style="margin-top:8px">
-      <li>Văn phòng Khoa cập nhật file <b>Invited_Lecturers_Database.xlsx</b> (sheet CSDL GVTG, Nhóm – Hướng – Môn, Liên kết GVTG – Hướng, Lịch sử mời giảng) và bản nháp HK262.</li>
-      <li>Khi bộ môn xác minh một gợi ý, đổi cột “Mức độ” ở sheet Liên kết GVTG – Hướng thành “Đã có căn cứ” và ghi căn cứ (CV, nhận xét).</li>
-      <li>Nhờ Claude làm mới trang; số liệu và danh sách trên trang sẽ đổi theo file.</li><li>Cập nhật lần cuối: <span id="built"></span>.</li>
-    </ol>
-  </details>
+  <p class="muted" id="cap-nhat">Cập nhật lần cuối: <span id="built">18/12/2026 12:43</span> (giờ Việt Nam)</p>
 </div>
 
 <script>
@@ -692,6 +685,5 @@ dash.draw('lsbody', (tb) => {
 })();
 </script>
 
-<script>document.getElementById("built").textContent = window.GV_BUILT;</script>
 </body>
 </html>

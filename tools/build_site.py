@@ -24,7 +24,7 @@ data = {}
 for f in sorted(os.listdir(tmp)):
     rows = json.load(open(os.path.join(tmp, f)))['rows']
     data[f[:-5]] = [{k: ('' if k in DROP else scrub(v)) for k, v in r.items()} for r in rows]
-stamp = datetime.datetime.now().strftime('%d/%m/%Y %H:%M')
+stamp = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))).strftime('%d/%m/%Y %H:%M')  # Vietnam time
 with open(os.path.join(out, 'data.js'), 'w') as fh:
     fh.write('window.GV_DATA = ' + json.dumps(data, ensure_ascii=False) + ';\nwindow.GV_BUILT = ' + json.dumps(stamp) + ';\n')
 
@@ -35,10 +35,9 @@ body = body.replace('<th data-field="cv">CV</th>', '')
 body = re.sub(r"const cv = c\(tr, ''\);\s*\n\s*if \(/\^https\?.*?\n", '\n', body)
 body = body.replace('Email, số điện thoại và ngày sinh không đưa lên trang này',
                     'Email, số điện thoại, ngày sinh và CV không đưa lên trang công khai này')
-body = body.replace('<li>Nhờ Claude làm mới trang; số liệu và danh sách trên trang sẽ đổi theo file.</li>',
-                    '<li>Nhờ Claude làm mới trang; số liệu và danh sách trên trang sẽ đổi theo file.</li><li>Cập nhật lần cuối: <span id="built"></span>.</li>')
+body = re.sub(r'<span id="built">[^<]*</span>', '<span id="built">' + stamp + '</span>', body)
 head = open(os.path.join(HERE, 'shell_head.html')).read()
-open(os.path.join(out, 'index.html'), 'w').write(head + body + '\n<script>document.getElementById("built").textContent = window.GV_BUILT;</script>\n</body>\n</html>\n')
+open(os.path.join(out, 'index.html'), 'w').write(head + body + '\n</body>\n</html>\n')
 # Final check: nothing that looks like an email may remain.
 left = EMAIL.findall(open(os.path.join(out, 'data.js')).read())
 assert not left, left
