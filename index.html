@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GVTG / GVNN – Khoa Kỹ thuật Hóa học</title>
+<meta name="robots" content="noindex">
+<script src="d3.min.js"></script>
+<script src="data.js"></script>
+<style>
+:root{
+  --font-anthropic-sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-anthropic-serif:Georgia,"Times New Roman",serif;
+  --color-bg:#ffffff;--color-panel:#f7f7f5;--color-fg:#1f1f1e;--color-fg-muted:#6b6a66;--color-border-line:#e3e2de;
+  --color-ok:#2e9a5e;--color-warn:#c98a14;--color-bad:#c4453c;
+  --cds-text-secondary:#6b6a66;--cds-chart-axis:#b9b7b0;--cds-chart-grid:#ecebe7;
+  --cds-surface-popover:#ffffff;--cds-border:#e3e2de;--cds-shadow-popover:0 4px 16px rgba(0,0,0,.12);
+  --cds-font-size-title:2rem;--cds-font-size-heading:1.25rem;--cds-font-size-body:1rem;--cds-font-size-caption:.85rem;
+  --cds-font-weight-medium:600;--cds-radius:10px;
+  --cds-gap-xs:4px;--cds-gap-sm:8px;--cds-gap-md:12px;--cds-gap-lg:20px;--cds-gap-xl:32px;
+  --cds-pad-sm:6px;--cds-pad-md:10px;--cds-pad-lg:16px;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{
+  --color-bg:#1c1c1b;--color-panel:#262624;--color-fg:#ecebe7;--color-fg-muted:#a3a29c;--color-border-line:#3a3936;
+  --cds-text-secondary:#a3a29c;--cds-chart-axis:#5a5955;--cds-chart-grid:#33322f;--cds-surface-popover:#2b2b29;--cds-border:#3a3936;
+}}
+html,body{margin:0;background:var(--color-bg);color:var(--color-fg)}
+body{max-width:1280px;margin:0 auto;padding:24px 20px 48px}
+a{color:var(--c-CE,#2f6fd0)}
+.dash-select{font:inherit;font-size:var(--cds-font-size-caption);padding:4px 10px;border:1px solid var(--color-border-line);border-radius:999px;background:var(--color-bg);color:var(--color-fg)}
+.dash-skeleton{color:var(--color-fg-muted)}
+</style>
+<script>
+// Minimal stand-in for the dashboard runtime: named data sets, derived data (calc) and drawings (draw).
+window.dash = (function () {
+  const raw = window.GV_DATA || {}, calcs = {}, draws = {}, cache = {};
+  let ready = false;
+  function data(n) {
+    if (n in raw) return {status: 'ok', data: raw[n]};
+    if (cache[n]) return cache[n];
+    const c = calcs[n];
+    if (!c) return {status: 'error', data: null};
+    try { cache[n] = {status: 'ok', data: c.fn(...c.inputs.map((i) => data(i).data))}; }
+    catch (e) { console.error('calc', n, e); cache[n] = {status: 'error', data: null}; }
+    return cache[n];
+  }
+  function run(n) {
+    document.querySelectorAll('[data-draw="' + n + '"]').forEach((el) => { try { draws[n](el); } catch (e) { console.error('draw', n, e); } });
+  }
+  function draw(n, fn) { if (fn) { draws[n] = fn; if (ready) run(n); } else if (ready && draws[n]) run(n); }
+  document.addEventListener('DOMContentLoaded', () => { ready = true; Object.keys(draws).forEach(run); });
+  let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => draws.phu && run('phu'), 150); });
+  return {data, calc: (n, c) => { calcs[n] = c; }, draw};
+})();
+</script>
+</head>
+<body>
+<style>
+.gv{font-family:var(--font-anthropic-sans);color:var(--color-fg);display:flex;flex-direction:column;gap:var(--cds-gap-xl)}
+.gv h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);margin:0}
+.gv h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-xs)}
+.gv h3{font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium);margin:0}
+.gv p{margin:0}
+.gv .lede{color:var(--color-fg-muted);max-width:70ch;line-height:1.5}
+.gv .muted{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.gv .nav{display:flex;flex-wrap:wrap;gap:var(--cds-gap-sm);font-size:var(--cds-font-size-caption)}
+.gv .nav a{color:var(--color-fg);text-decoration:none;border:1px solid var(--color-border-line);border-radius:999px;padding:2px 10px}
+.gv .nav a:hover{background:var(--color-panel)}
+.gv section{display:flex;flex-direction:column;gap:var(--cds-gap-md);scroll-margin-top:12px}
+.gv .card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);min-width:0}
+.gv .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--cds-gap-md)}
+.gv .tile .lab{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.gv .tile .val{font-family:var(--font-anthropic-serif);font-weight:400;font-size:2rem;line-height:1.25;font-variant-numeric:tabular-nums;min-height:2.5rem}
+.gv .tile .sub{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);min-height:1.2em}
+.gv .legend{display:flex;flex-wrap:wrap;gap:var(--cds-gap-md);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);align-items:center}
+.gv .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.gv .sw.sug{background:transparent;border:1.5px dashed var(--color-warn)}
+.gv .chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 9px;font-size:var(--cds-font-size-caption);border:1px solid var(--color-border-line);background:var(--color-bg);line-height:1.6}
+.gv .chip.ok{border-color:var(--color-ok)}
+.gv .chip.ok::before{content:"✓";color:var(--color-ok);font-weight:600}
+.gv .chip.sug{border:1.5px dashed var(--color-warn)}
+.gv .chip.sug::before{content:"?";color:var(--color-warn);font-weight:700}
+.gv .tag{display:inline-block;font-size:var(--cds-font-size-caption);padding:0 6px;border-radius:4px;border:1px solid var(--color-border-line);white-space:nowrap}
+.gv .tag.warn{border:1.5px dashed var(--color-warn);color:var(--color-fg)}
+.gv .tag.good{border-color:var(--color-ok)}
+.gv .tag.bad{border-color:var(--color-bad)}
+.gv .controls{display:flex;flex-wrap:wrap;gap:var(--cds-gap-sm);align-items:center}
+.gv .seg button{font:inherit;font-size:var(--cds-font-size-caption);border:1px solid var(--color-border-line);background:var(--color-bg);color:var(--color-fg);padding:3px 12px;cursor:pointer}
+.gv .seg button:first-child{border-radius:999px 0 0 999px}
+.gv .seg button:last-child{border-radius:0 999px 999px 0}
+.gv .seg button+button{border-left:none}
+.gv .seg button[aria-pressed="true"]{background:var(--color-fg);color:var(--color-bg)}
+.gv .seg button:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+.gv input.search{font:inherit;font-size:var(--cds-font-size-caption);padding:4px 10px;border:1px solid var(--color-border-line);border-radius:999px;background:var(--color-bg);color:var(--color-fg);min-width:0;flex:1 1 200px;max-width:320px}
+.gv .groups{display:flex;flex-direction:column;gap:var(--cds-gap-lg)}
+.gv .grp-h{display:flex;align-items:baseline;gap:var(--cds-gap-sm);margin-bottom:var(--cds-gap-sm)}
+.gv .grp-code{font-family:var(--font-anthropic-serif);font-size:1.5rem}
+.gv .topics{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--cds-gap-md)}
+.gv .topic{display:flex;flex-direction:column;gap:var(--cds-gap-sm)}
+.gv .topic .code{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);font-variant-numeric:tabular-nums}
+.gv .topic ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:var(--cds-font-size-caption)}
+.gv .topic li .mh{font-variant-numeric:tabular-nums;color:var(--color-fg-muted);margin-right:6px}
+.gv .chips{display:flex;flex-wrap:wrap;gap:4px}
+.gv .empty{font-size:var(--cds-font-size-caption);color:var(--color-bad)}
+.gv .tw{overflow-x:auto;border:1px solid var(--color-border-line);border-radius:var(--cds-radius)}
+.gv table{border-collapse:collapse;width:100%;font-size:var(--cds-font-size-caption)}
+.gv th,.gv td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--color-border-line);vertical-align:top}
+.gv th{font-weight:var(--cds-font-weight-medium);color:var(--color-fg-muted);background:var(--color-panel);white-space:nowrap}
+.gv td.num,.gv th.num{text-align:right;font-variant-numeric:tabular-nums}
+.gv td.nowrap{white-space:nowrap}
+.gv td.wide{min-width:220px;max-width:420px}
+.gv tbody tr:last-child td{border-bottom:none}
+.gv details summary{cursor:pointer;color:var(--color-fg-muted)}
+.gv .chart{position:relative;min-height:320px}
+.gv .chart svg text{fill:var(--cds-text-secondary);font-size:var(--cds-font-size-caption)}
+.gv .tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:6px;padding:6px 8px;font-size:var(--cds-font-size-caption);max-width:260px;z-index:2}
+.gv .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--cds-gap-md)}
+.gv ol.todo{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:6px;font-size:var(--cds-font-size-caption)}
+.gv .callout{border-left:3px dashed var(--color-warn);padding:var(--cds-pad-sm) var(--cds-pad-md);background:var(--color-panel);border-radius:0 var(--cds-radius) var(--cds-radius) 0;font-size:var(--cds-font-size-caption)}
+.gv .bar{height:8px;border-radius:4px;background:var(--cds-chart-grid);overflow:hidden;min-width:60px}
+.gv .bar>span{display:block;height:100%}
+.gv{--c-CE:#2f6fd0;--c-BT:#2e9a5e;--c-FT:#d9822b}
+.gv .tint-ok{background:color-mix(in srgb,var(--color-ok) 16%,transparent)}
+.gv section>h2{display:flex;align-items:center;gap:8px}
+.gv section>h2::before{content:"";width:6px;height:1.1em;border-radius:3px;background:var(--sec,var(--c-CE))}
+#sec-huong{--sec:var(--c-BT)} #sec-hk262{--sec:var(--c-FT)} #sec-csdl{--sec:var(--color-ok)} #sec-kpi{--sec:var(--color-bad)}
+.gv .tile{border-top:4px solid var(--acc,var(--color-border-line))}
+.gv .tile .val{color:var(--acc,var(--color-fg))}
+#tile-gv{--acc:var(--c-CE)} #tile-mstg{--acc:var(--color-ok)} #tile-huong{--acc:var(--c-BT)} #tile-lk{--acc:var(--c-FT)} #tile-chualk{--acc:var(--color-warn)} #tile-hktrong{--acc:var(--color-bad)}
+.gv .topic{border-left:5px solid var(--g,var(--color-border-line));background:linear-gradient(135deg,color-mix(in srgb,var(--g,transparent) 9%,var(--color-panel)) 0%,var(--color-panel) 60%)}
+.gv .topic .code{display:inline-block;align-self:flex-start;color:#fff;background:var(--g,var(--color-fg-muted));border-radius:4px;padding:0 7px;font-weight:600}
+.gv .grp-code{color:#fff;background:var(--g);border-radius:8px;padding:0 10px;font-size:1.2rem}
+.gv .grp-h h3{color:var(--g)}
+.gv .seg button[data-grp="CE"][aria-pressed="true"]{background:var(--c-CE);border-color:var(--c-CE);color:#fff}
+.gv .seg button[data-grp="BT"][aria-pressed="true"]{background:var(--c-BT);border-color:var(--c-BT);color:#fff}
+.gv .seg button[data-grp="FT"][aria-pressed="true"]{background:var(--c-FT);border-color:var(--c-FT);color:#fff}
+.gv .chip.ok{background:color-mix(in srgb,var(--color-ok) 14%,var(--color-bg))}
+.gv .chip.sug{background:color-mix(in srgb,var(--color-warn) 12%,var(--color-bg))}
+.gv .tag.good{background:color-mix(in srgb,var(--color-ok) 16%,transparent)}
+.gv .tag.warn{background:color-mix(in srgb,var(--color-warn) 16%,transparent)}
+.gv .tag.bad{background:color-mix(in srgb,var(--color-bad) 16%,transparent)}
+.gv .gdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--g,var(--color-fg-muted))}
+.gv tr.grow td:first-child{box-shadow:inset 4px 0 0 var(--g,transparent)}
+.gv td.miss{color:var(--color-bad);font-weight:600;background:color-mix(in srgb,var(--color-bad) 10%,transparent)}
+.gv td.met{color:var(--color-ok);font-weight:600}
+.gv .callout{border-left-color:var(--color-warn);background:color-mix(in srgb,var(--color-warn) 10%,var(--color-panel))}
+.gv .sw.g{border-radius:50%}
+@media print{.gv .controls,.gv .nav{display:none}.gv .tw{overflow:visible}}
+</style>
+
+<div class="gv">
+  <header id="top" style="display:flex;flex-direction:column;gap:var(--cds-gap-sm)">
+    <p class="muted">Khoa Kỹ thuật Hóa học · Trường ĐH Bách khoa – ĐHQG-HCM</p>
+    <h1>Giảng viên thỉnh giảng &amp; GVNN theo nhóm ngành – hướng</h1>
+    <p class="lede">Cơ sở dữ liệu có <b data-source="tong" data-field="so_gv" data-row="0" data-draw="t_so_gv">—</b> GVTG, trong đó <b data-source="tong" data-field="co_mstg" data-row="0" data-draw="t_co_mstg">—</b> người đã có MSTG. Có <b data-source="tong" data-field="lk_tong" data-row="0" data-draw="t_lk_tong">—</b> liên kết GVTG – hướng, trong đó <b data-source="tong" data-field="lk_goi_y" data-row="0" data-draw="t_lk_goi_y">—</b> là gợi ý cần xác minh. Bản nháp HK262 dự kiến <b data-source="kpi_nam" data-field="luot_hk262" data-where="nam=2027" data-draw="t_hk_luot">—</b> lượt giảng ở <b data-source="kpi_nam" data-field="mon_hk262" data-where="nam=2027" data-draw="t_hk_mon">—</b> môn, so với chỉ tiêu năm 2027 là <b data-source="kpi_nam" data-field="luot_chi_tieu" data-where="nam=2027" data-draw="t_ct_luot">—</b> lượt và <b data-source="kpi_nam" data-field="mon_chi_tieu" data-where="nam=2027" data-draw="t_ct_mon">—</b> môn.</p>
+    <nav class="nav" aria-label="Mục lục">
+      <a href="#sec-tongquan">Tổng quan</a>
+      <a href="#sec-huong">Nhóm – hướng – môn</a>
+      <a href="#sec-hk262">Kế hoạch HK262</a>
+      <a href="#sec-csdl">Danh sách GVTG</a>
+      <a href="#sec-kpi">KPI &amp; lịch sử</a>
+    </nav>
+  </header>
+
+  <section id="sec-tongquan">
+    <h2>Tổng quan</h2>
+    <div class="tiles">
+      <div class="card tile" id="tile-gv" data-embeddable>
+        <div class="lab">GVTG trong cơ sở dữ liệu</div>
+        <div class="val dash-skeleton" data-source="tong" data-field="so_gv" data-row="0" data-draw="v_so_gv">—</div>
+        <div class="sub"><span data-source="tong" data-field="gstg" data-row="0" data-draw="v_gstg">—</span> GSTG ĐHQG hoặc ứng viên GSTG</div>
+      </div>
+      <div class="card tile" id="tile-mstg" data-embeddable>
+        <div class="lab">Đã có MSTG</div>
+        <div class="val dash-skeleton" data-source="tong" data-field="co_mstg" data-row="0" data-draw="v_co_mstg">—</div>
+        <div class="sub"><span data-source="tong" data-field="chua_mstg" data-row="0" data-draw="v_chua_mstg">—</span> người chưa có MSTG</div>
+      </div>
+      <div class="card tile" id="tile-huong" data-embeddable>
+        <div class="lab">Hướng / chủ đề</div>
+        <div class="val dash-skeleton" data-source="tong" data-field="so_huong" data-row="0" data-draw="v_so_huong">—</div>
+        <div class="sub"><span data-source="tong" data-field="so_mon" data-row="0" data-draw="v_so_mon">—</span> môn được gắn vào hướng</div>
+      </div>
+      <div class="card tile" id="tile-lk" data-embeddable>
+        <div class="lab">Liên kết GVTG – hướng đã có căn cứ</div>
+        <div class="val dash-skeleton" data-source="tong" data-field="lk_can_cu" data-row="0" data-draw="v_lk_can_cu">—</div>
+        <div class="sub"><span data-source="tong" data-field="lk_goi_y" data-row="0" data-draw="v_lk_goi_y">—</span> liên kết là gợi ý – cần xác minh</div>
+      </div>
+      <div class="card tile" id="tile-chualk" data-embeddable>
+        <div class="lab">GVTG chưa gắn hướng nào</div>
+        <div class="val dash-skeleton" data-source="tong" data-field="gv_chua_lk" data-row="0" data-draw="v_gv_chua_lk">—</div>
+        <div class="sub">Cần Khoa xem CV để gắn hướng</div>
+      </div>
+      <div class="card tile" id="tile-hktrong" data-embeddable>
+        <div class="lab">Hướng chưa có GVTG có căn cứ</div>
+        <div class="val dash-skeleton" data-source="tong" data-field="huong_trong" data-row="0" data-draw="v_huong_trong">—</div>
+        <div class="sub">Chỉ có gợi ý hoặc chưa có ai</div>
+      </div>
+    </div>
+
+    <div class="card" id="chart-phu" data-embeddable>
+      <h3>Số GVTG liên kết với từng hướng</h3>
+      <p class="muted" style="margin:4px 0 8px">Mỗi thanh là một hướng; số ở cuối thanh là số môn của hướng đó.</p>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--c-CE)"></span>CE</span><span><span class="sw" style="background:var(--c-BT)"></span>BT</span><span><span class="sw" style="background:var(--c-FT)"></span>FT</span><span>Thanh đặc = đã có căn cứ (hồ sơ hoặc nhận xét của Khoa)</span>
+        <span><span class="sw sug"></span>Gợi ý – cần xác minh (theo đơn vị công tác, chưa đối chiếu CV)</span>
+      </div>
+      <div class="chart" data-source="phu_huong" data-draw="phu"></div>
+    </div>
+  </section>
+
+  <section id="sec-huong">
+    <h2>Nhóm ngành – hướng – môn – GVTG</h2>
+    <p class="muted">CE = Kỹ thuật Hóa học · BT = Công nghệ Sinh học · FT = Công nghệ Thực phẩm. <span class="chip ok">Đã có căn cứ</span> <span class="chip sug">Gợi ý – cần xác minh</span></p>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Chọn nhóm ngành">
+        <button type="button" data-grp="" aria-pressed="true">Tất cả</button>
+        <button type="button" data-grp="CE" aria-pressed="false">CE</button>
+        <button type="button" data-grp="BT" aria-pressed="false">BT</button>
+        <button type="button" data-grp="FT" aria-pressed="false">FT</button>
+      </div>
+      <label class="muted"><input type="checkbox" id="only-ok"> Chỉ hiện liên kết đã có căn cứ</label>
+    </div>
+    <div class="callout">Liên kết có dấu <b>?</b> viền đứt là <b>gợi ý – cần xác minh</b>: được suy từ đơn vị công tác của giảng viên, chưa đối chiếu CV. Bộ môn vui lòng xác nhận hoặc bỏ trước khi dùng để mời giảng.</div>
+    <div class="groups" id="groups" data-source="huong mon lienket" data-draw="groups"></div>
+  </section>
+
+  <section id="sec-hk262">
+    <h2>Kế hoạch mời giảng HK262 (bản nháp, chưa gửi OISP)</h2>
+    <p class="muted">Học kỳ 2, năm học 2026–2027. Khóa có dấu * được suy từ mã môn, cần đối chiếu kế hoạch giảng dạy. Hồ sơ ứng viên chưa có MSTG nộp P.TC-NS 23–25/12/2026; sau 25/12/2026 không mời giảng HK262.</p>
+    <div class="tw" id="tbl-hk262">
+      <table data-source="hk262" data-row-key="stt">
+        <thead><tr>
+          <th data-field="stt" class="num">#</th><th data-field="ma_mh">Mã MH</th><th data-field="ten_mh">Tên môn</th><th data-field="nganh">Ngành</th><th data-field="khoa">Khóa</th><th data-field="so_tiet" class="num">Số tiết</th><th data-field="bat_dau">Bắt đầu</th><th data-field="ket_thuc">Kết thúc</th><th data-field="ho_ten">GVNN</th><th data-field="mstg">MSTG</th><th data-field="tinh_trang">Tình trạng</th><th data-field="ghi_chu">Ghi chú</th>
+        </tr></thead>
+        <tbody data-draw="hk262body"></tbody>
+      </table>
+    </div>
+
+    <div class="two">
+      <div class="card" id="card-kpi-khoa" data-embeddable>
+        <h3>Tối thiểu 4 môn có GVNN cho mỗi khóa – ngành</h3>
+        <p class="muted" style="margin:4px 0 8px">Số môn HK262 so với yêu cầu 4 môn. Phần thiếu có thể bù ở HK271 nếu KPI tính cả năm học.</p>
+        <div class="tw">
+          <table data-source="hk262_kpi" data-row-key="nganh,khoa">
+            <thead><tr><th data-field="nganh">Ngành</th><th data-field="khoa">Khóa</th><th data-field="so_mon" class="num">Đã có</th><th data-field="so_mon_neu_kip" class="num">Nếu ứng viên kịp</th><th data-field="thieu" class="num">Còn thiếu</th><th data-field="goi_y">Gợi ý bổ sung</th></tr></thead>
+            <tbody data-draw="hkkpibody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" id="card-bosung" data-embeddable>
+        <h3>Khoa cần bổ sung trước khi gửi OISP</h3>
+        <div class="tw" style="margin-top:8px">
+          <table data-source="hk262_bosung" data-row-key="so">
+            <thead><tr><th data-field="so" class="num">#</th><th data-field="noi_dung">Nội dung</th><th data-field="ap_dung">Áp dụng cho</th><th data-field="ghi_chu">Ghi chú</th></tr></thead>
+            <tbody data-draw="bosungbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-csdl">
+    <h2>Danh sách GVTG / GVNN</h2>
+    <div class="controls">
+      <input class="search" type="search" id="gv-search" placeholder="Tìm tên, MSTG, cơ quan, hướng…" aria-label="Tìm giảng viên">
+      <select class="dash-select" id="gv-status" aria-label="Lọc theo trạng thái">
+        <option value="">Mọi trạng thái</option>
+        <option value="Có MSTG">Có MSTG</option>
+        <option value="Khoa đã duyệt chuyên môn">Khoa đã duyệt chuyên môn (chưa MSTG)</option>
+        <option value="Chưa được cấp MSTG">Chưa được cấp MSTG</option>
+        <option value="__nohuong">Chưa gắn hướng</option>
+      </select>
+      <span class="muted"><span data-draw="gvcount">—</span></span>
+    </div>
+    <div class="tw" id="tbl-gv">
+      <table data-source="gvtg" data-row-key="ho_ten">
+        <thead><tr>
+          <th data-field="mstg">MSTG</th><th data-field="ho_ten">Họ và tên</th><th data-field="trang_thai">Trạng thái</th><th data-source="gv_huong" data-field="huong">Hướng</th><th data-field="co_quan">Cơ quan</th><th data-field="gstg">GSTG ĐHQG</th><th data-field="nhan_xet">Nhận xét của Khoa</th><th data-field="ghi_chu">Ghi chú / cần xác minh</th>
+        </tr></thead>
+        <tbody data-draw="gvbody"></tbody>
+      </table>
+    </div>
+    <p class="muted">Email, số điện thoại, ngày sinh và CV không đưa lên trang công khai này; xem trong file cơ sở dữ liệu của Khoa.</p>
+  </section>
+
+  <section id="sec-kpi">
+    <h2>KPI giảng viên nước ngoài và lịch sử mời giảng</h2>
+    <p class="muted">Mỗi tổ hợp “GVNN – môn – khóa/ngành” là 01 lượt; năm tính theo ngày bắt đầu giảng dạy. “Đã thực hiện” lấy từ lịch sử mời giảng (không tính lớp ghi K); “Dự kiến HK262” lấy từ bản nháp HK262.</p>
+    <div class="tw" id="tbl-kpi" data-embeddable>
+      <table data-source="kpi_nam" data-row-key="nam">
+        <thead><tr><th data-field="nam">Năm</th><th data-field="luot_chi_tieu" class="num">Lượt – chỉ tiêu</th><th data-field="luot_thuc_hien" class="num">Lượt – đã thực hiện</th><th data-field="luot_hk262" class="num">Lượt – dự kiến HK262</th><th>Tiến độ lượt</th><th data-field="mon_chi_tieu" class="num">Môn – chỉ tiêu</th><th data-field="mon_thuc_hien" class="num">Môn – đã thực hiện</th><th data-field="mon_hk262" class="num">Môn – dự kiến HK262</th></tr></thead>
+        <tbody data-draw="kpibody"></tbody>
+      </table>
+    </div>
+    <h3>Lịch sử mời giảng</h3>
+    <div class="tw" id="tbl-ls">
+      <table data-source="lichsu" data-row-key="hoc_ky,ma_mh,ho_ten">
+        <thead><tr><th data-field="hoc_ky">Học kỳ</th><th data-field="ma_mh">Mã MH</th><th data-field="ten_mh">Tên môn</th><th data-field="nganh">Ngành</th><th data-field="so_tiet" class="num">Số tiết</th><th data-field="bat_dau">Bắt đầu</th><th data-field="ket_thuc">Kết thúc</th><th data-field="ho_ten">GVNN</th><th data-field="da_day">Đã dạy?</th><th data-field="ghi_chu">Ghi chú</th></tr></thead>
+        <tbody data-draw="lsbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="card" id="cach-cap-nhat">
+    <summary>Cách cập nhật trang này</summary>
+    <ol class="todo" style="margin-top:8px">
+      <li>Văn phòng Khoa cập nhật file <b>Invited_Lecturers_Database.xlsx</b> (sheet CSDL GVTG, Nhóm – Hướng – Môn, Liên kết GVTG – Hướng, Lịch sử mời giảng) và bản nháp HK262.</li>
+      <li>Khi bộ môn xác minh một gợi ý, đổi cột “Mức độ” ở sheet Liên kết GVTG – Hướng thành “Đã có căn cứ” và ghi căn cứ (CV, nhận xét).</li>
+      <li>Nhờ Claude làm mới trang; số liệu và danh sách trên trang sẽ đổi theo file.</li><li>Cập nhật lần cuối: <span id="built"></span>.</li>
+    </ol>
+  </details>
+</div>
+
+<script>
+// ---------- helpers ----------
+window.gvState = window.gvState || {grp: '', onlyOk: false, q: '', st: ''};
+window.gvVerified = (m) => (m || '').trim() === 'Đã có căn cứ';
+window.gvMonKey = (r) => (r.ma_mh && !String(r.ma_mh).startsWith('(')) ? r.ma_mh : r.ten_mh;
+window.gvYear = (d) => { const m = /(\d{4})\s*$/.exec(d || ''); return m ? +m[1] : null; };
+
+// ---------- calcs ----------
+dash.calc('phu_huong', {
+  title: 'Độ phủ GVTG theo hướng',
+  description: 'Mỗi hướng: số môn, số GVTG khác nhau đã có căn cứ và số GVTG chỉ ở mức gợi ý.',
+  inputs: ['huong', 'mon', 'lienket'],
+  fn: (huong, mon, lienket) => huong.map((h) => {
+    const links = lienket.filter((l) => l.ma_huong === h.ma_huong);
+    const ok = new Set(links.filter((l) => (l.muc_do || '').trim() === 'Đã có căn cứ').map((l) => l.ho_ten));
+    const sug = new Set(links.filter((l) => (l.muc_do || '').trim() !== 'Đã có căn cứ' && !ok.has(l.ho_ten)).map((l) => l.ho_ten));
+    return {ma_huong: h.ma_huong, nhom: h.nhom, huong: h.huong,
+      so_mon: mon.filter((m) => m.ma_huong === h.ma_huong).length,
+      gv_can_cu: ok.size, gv_goi_y: sug.size};
+  })
+});
+
+dash.calc('gv_huong', {
+  title: 'Hướng của từng GVTG',
+  description: 'Các mã hướng gắn với mỗi GVTG; dấu ? là gợi ý cần xác minh.',
+  inputs: ['gvtg', 'lienket'],
+  fn: (gvtg, lienket) => gvtg.map((g) => {
+    const ls = lienket.filter((l) => l.ho_ten === g.ho_ten);
+    const seen = new Set(); const parts = [];
+    ls.forEach((l) => { const k = l.ma_huong + ((l.muc_do || '').trim() === 'Đã có căn cứ' ? '' : '?'); if (!seen.has(k)) { seen.add(k); parts.push(k); } });
+    return {ho_ten: g.ho_ten, huong: parts.join(', ')};
+  })
+});
+
+dash.calc('tong', {
+  title: 'Số liệu tổng quan',
+  description: 'Đếm GVTG, MSTG, hướng, môn, liên kết và bản nháp HK262.',
+  inputs: ['gvtg', 'huong', 'mon', 'lienket'],
+  fn: (gvtg, huong, mon, lienket) => {
+    const linked = new Set(lienket.map((l) => l.ho_ten));
+    const okTopics = new Set(lienket.filter((l) => (l.muc_do || '').trim() === 'Đã có căn cứ').map((l) => l.ma_huong));
+    const goi = lienket.filter((l) => (l.muc_do || '').trim() !== 'Đã có căn cứ').length;
+    return [{
+      so_gv: gvtg.length,
+      co_mstg: gvtg.filter((g) => g.mstg).length,
+      chua_mstg: gvtg.filter((g) => !g.mstg).length,
+      gstg: gvtg.filter((g) => g.gstg).length,
+      so_huong: huong.length,
+      so_mon: mon.length,
+      lk_tong: lienket.length,
+      lk_can_cu: lienket.length - goi,
+      lk_goi_y: goi,
+      gv_chua_lk: gvtg.filter((g) => !linked.has(g.ho_ten)).length,
+      huong_trong: huong.filter((h) => !okTopics.has(h.ma_huong)).length
+    }];
+  }
+});
+
+dash.calc('kpi_nam', {
+  title: 'KPI theo năm: chỉ tiêu, đã thực hiện, dự kiến HK262',
+  description: 'Lượt = số tổ hợp GVNN–môn–khóa/ngành khác nhau; môn = số môn khác nhau; năm theo ngày bắt đầu (dòng HK262 chưa có ngày tính vào 2027).',
+  inputs: ['kpi', 'lichsu', 'hk262'],
+  fn: (kpi, lichsu, hk262) => {
+    const monKey = (r) => (r.ma_mh && !String(r.ma_mh).startsWith('(')) ? r.ma_mh : r.ten_mh;
+    const year = (d, dflt) => { const m = /(\d{4})\s*$/.exec(d || ''); return m ? +m[1] : dflt; };
+    const count = (rows) => ({
+      luot: new Set(rows.map((r) => [r.ho_ten, monKey(r), r.khoa, r.nganh].join('|'))).size,
+      mon: new Set(rows.map(monKey)).size
+    });
+    return kpi.map((k) => {
+      const done = count(lichsu.filter((r) => (r.da_day || '') !== 'K' && year(r.bat_dau, null) === k.nam));
+      const plan = count(hk262.filter((r) => year(r.bat_dau, 2027) === k.nam));
+      return {nam: k.nam, luot_chi_tieu: k.luot_chi_tieu, luot_thuc_hien: done.luot, luot_hk262: plan.luot,
+        mon_chi_tieu: k.mon_chi_tieu, mon_thuc_hien: done.mon, mon_hk262: plan.mon};
+    });
+  }
+});
+
+// ---------- small number drawings ----------
+const fmt = d3.format(',');
+[['t_so_gv','tong','so_gv'],['t_co_mstg','tong','co_mstg'],['t_lk_tong','tong','lk_tong'],['t_lk_goi_y','tong','lk_goi_y'],
+ ['v_so_gv','tong','so_gv'],['v_gstg','tong','gstg'],['v_co_mstg','tong','co_mstg'],['v_chua_mstg','tong','chua_mstg'],
+ ['v_so_huong','tong','so_huong'],['v_so_mon','tong','so_mon'],['v_lk_can_cu','tong','lk_can_cu'],['v_lk_goi_y','tong','lk_goi_y'],
+ ['v_gv_chua_lk','tong','gv_chua_lk'],['v_huong_trong','tong','huong_trong']].forEach(([name, src, f]) => {
+  dash.draw(name, (el) => {
+    const d = dash.data(src);
+    if (d.status !== 'loading') el.classList.remove('dash-skeleton');
+    el.textContent = (d.status === 'ok' && d.data && d.data[0]) ? fmt(d.data[0][f]) : '—';
+  });
+});
+[['t_hk_luot','luot_hk262'],['t_hk_mon','mon_hk262'],['t_ct_luot','luot_chi_tieu'],['t_ct_mon','mon_chi_tieu']].forEach(([name, f]) => {
+  dash.draw(name, (el) => {
+    const d = dash.data('kpi_nam');
+    const r = d.status === 'ok' && d.data ? d.data.find((x) => x.nam === 2027) : null;
+    el.textContent = r ? fmt(r[f]) : '—';
+  });
+});
+</script>
+
+<script>
+// ---------- coverage chart ----------
+dash.draw('phu', (el) => {
+  const d = dash.data('phu_huong');
+  el.replaceChildren();
+  if (d.status === 'error') { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Không tải được dữ liệu cho biểu đồ này.'; el.append(p); return; }
+  if (d.status !== 'ok' || !d.data || !d.data.length) { el.textContent = '—'; return; }
+  const rows = d.data;
+  const W = Math.max(280, el.clientWidth), rowH = 24, top = 4, bottom = 22;
+  const svg = d3.select(el).append('svg').attr('width', W).attr('role', 'img')
+    .attr('aria-label', 'Số GVTG đã có căn cứ và gợi ý theo từng hướng');
+  const labels = rows.map((r) => r.ma_huong + ' · ' + r.huong);
+  const short = W < 560;
+  const lab = (r) => short ? r.ma_huong : (r.ma_huong + ' · ' + (r.huong.length > 46 ? r.huong.slice(0, 44) + '…' : r.huong));
+  const probe = svg.append('g');
+  let left = 0;
+  rows.forEach((r) => { const t = probe.append('text').text(lab(r)); left = Math.max(left, t.node().getComputedTextLength()); });
+  probe.remove();
+  left = Math.min(left + 10, W * 0.55);
+  const right = 70;
+  const H = top + rows.length * rowH + bottom;
+  svg.attr('height', H);
+  const max = d3.max(rows, (r) => r.gv_can_cu + r.gv_goi_y) || 1;
+  const x = d3.scaleLinear().domain([0, Math.max(max, 3)]).range([left, W - right]);
+  const y = d3.scaleBand().domain(rows.map((r) => r.ma_huong)).range([top, top + rows.length * rowH]).padding(0.25);
+  svg.append('g').attr('transform', `translate(0,${top + rows.length * rowH})`)
+    .call(d3.axisBottom(x).ticks(Math.min(Math.max(max, 3), 6)).tickFormat(d3.format('d')).tickSizeOuter(0))
+    .call((g) => g.selectAll('line,path').style('stroke', 'var(--cds-chart-axis)'));
+  svg.append('g').selectAll('line').data(x.ticks(Math.min(Math.max(max, 3), 6))).join('line')
+    .attr('x1', (t) => x(t)).attr('x2', (t) => x(t)).attr('y1', top).attr('y2', top + rows.length * rowH)
+    .style('stroke', 'var(--cds-chart-grid)');
+  const g = svg.append('g');
+  g.selectAll('text.lab').data(rows).join('text').attr('class', 'lab')
+    .attr('x', left - 8).attr('y', (r) => y(r.ma_huong) + y.bandwidth() / 2).attr('dy', '0.35em').attr('text-anchor', 'end')
+    .text(lab).style('fill', (r) => `var(--c-${r.nhom})`).style('font-weight', 600);
+  g.selectAll('rect.ok').data(rows).join('rect').attr('class', 'ok')
+    .attr('x', x(0)).attr('y', (r) => y(r.ma_huong)).attr('height', y.bandwidth())
+    .attr('width', (r) => x(r.gv_can_cu) - x(0)).style('fill', (r) => `var(--c-${r.nhom})`).attr('rx', 2);
+  g.selectAll('rect.sug').data(rows).join('rect').attr('class', 'sug')
+    .attr('x', (r) => x(r.gv_can_cu) + 0.75).attr('y', (r) => y(r.ma_huong) + 0.75).attr('height', Math.max(0, y.bandwidth() - 1.5))
+    .attr('width', (r) => Math.max(0, x(r.gv_can_cu + r.gv_goi_y) - x(r.gv_can_cu) - 1.5))
+    .style('fill', (r) => `color-mix(in srgb, var(--c-${r.nhom}) 18%, transparent)`).style('stroke', 'var(--color-warn)').style('stroke-width', 1.5).style('stroke-dasharray', '3 2');
+  g.selectAll('text.n').data(rows).join('text').attr('class', 'n')
+    .attr('x', (r) => x(r.gv_can_cu + r.gv_goi_y) + 6).attr('y', (r) => y(r.ma_huong) + y.bandwidth() / 2).attr('dy', '0.35em')
+    .text((r) => (r.gv_can_cu + r.gv_goi_y === 0 ? 'chưa có GVTG · ' : '') + r.so_mon + ' môn');
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; el.append(tip);
+  g.selectAll('rect.hit').data(rows).join('rect').attr('class', 'hit')
+    .attr('x', 0).attr('width', W).attr('y', (r) => y(r.ma_huong) - 2).attr('height', y.bandwidth() + 4)
+    .style('fill', 'transparent')
+    .on('pointermove', (ev, r) => {
+      tip.replaceChildren();
+      const b = document.createElement('b'); b.textContent = r.ma_huong + ' · ' + r.huong; tip.append(b);
+      [['Môn', r.so_mon], ['GVTG đã có căn cứ', r.gv_can_cu], ['GVTG gợi ý – cần xác minh', r.gv_goi_y]].forEach(([k, v]) => {
+        const div = document.createElement('div'); div.textContent = k + ': ' + v; tip.append(div);
+      });
+      tip.hidden = false;
+      const [mx, my] = d3.pointer(ev, el);
+      const tw = tip.offsetWidth;
+      tip.style.left = Math.min(Math.max(0, mx + 12), el.clientWidth - tw) + 'px';
+      tip.style.top = (my + 14) + 'px';
+    })
+    .on('pointerleave', () => { tip.hidden = true; });
+});
+
+// ---------- groups / topics ----------
+const GRP_NAMES = {CE: 'Kỹ thuật Hóa học', BT: 'Công nghệ Sinh học', FT: 'Công nghệ Thực phẩm'};
+dash.draw('groups', (el) => {
+  const H = dash.data('huong'), M = dash.data('mon'), L = dash.data('lienket');
+  el.replaceChildren();
+  if ([H, M, L].some((d) => d.status === 'error')) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Không tải được danh mục hướng – môn – GVTG.'; el.append(p); return; }
+  if ([H, M, L].some((d) => d.status !== 'ok')) { el.textContent = '—'; return; }
+  const st = window.gvState;
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  ['CE', 'BT', 'FT'].filter((g) => !st.grp || g === st.grp).forEach((grp) => {
+    const topics = H.data.filter((h) => h.nhom === grp);
+    if (!topics.length) return;
+    const box = mk('div'); box.style.setProperty('--g', `var(--c-${grp})`);
+    const hh = mk('div', 'grp-h');
+    hh.append(mk('span', 'grp-code', grp), mk('h3', null, GRP_NAMES[grp] || grp));
+    const nMon = M.data.filter((m) => m.nhom === grp).length;
+    const nGv = new Set(L.data.filter((l) => l.nhom === grp).map((l) => l.ho_ten)).size;
+    hh.append(mk('span', 'muted', `${topics.length} hướng · ${nMon} môn · ${nGv} GVTG liên kết`));
+    box.append(hh);
+    const grid = mk('div', 'topics');
+    topics.forEach((t) => {
+      const c = mk('div', 'card topic');
+      c.append(mk('div', 'code', t.ma_huong), mk('h3', null, t.huong));
+      const ul = mk('ul');
+      M.data.filter((m) => m.ma_huong === t.ma_huong).forEach((m) => {
+        const li = mk('li');
+        li.append(mk('span', 'mh', m.ma_mh), document.createTextNode(m.ten_mh));
+        if (m.hk_oisp && m.hk_oisp !== '—') li.append(mk('span', 'muted', ' · ' + m.hk_oisp));
+        ul.append(li);
+      });
+      if (!ul.children.length) ul.append(mk('li', 'muted', 'Chưa gắn môn'));
+      c.append(ul);
+      const links = L.data.filter((l) => l.ma_huong === t.ma_huong && (!st.onlyOk || window.gvVerified(l.muc_do)));
+      const chips = mk('div', 'chips');
+      links.forEach((l) => {
+        const ok = window.gvVerified(l.muc_do);
+        const ch = mk('span', 'chip ' + (ok ? 'ok' : 'sug'), l.ho_ten);
+        ch.title = (ok ? 'Đã có căn cứ' : 'Gợi ý – cần xác minh') + (l.mon ? ' · ' + l.mon : '') + (l.can_cu ? ' · ' + l.can_cu : '');
+        chips.append(ch);
+      });
+      if (!links.length) chips.append(mk('span', 'empty', st.onlyOk ? 'Chưa có GVTG có căn cứ' : 'Chưa có GVTG liên kết'));
+      c.append(chips);
+      const det = links.filter((l) => l.mon || l.can_cu);
+      if (det.length) {
+        const d = mk('details'); d.append(mk('summary', 'muted', 'Môn có thể dạy & căn cứ'));
+        const ul2 = mk('ul');
+        det.forEach((l) => { ul2.append(mk('li', null, `${l.ho_ten}: ${l.mon || '—'} (${l.can_cu || 'chưa ghi căn cứ'})${window.gvVerified(l.muc_do) ? '' : ' – GỢI Ý, CẦN XÁC MINH'}`)); });
+        d.append(ul2); c.append(d);
+      }
+      grid.append(c);
+    });
+    box.append(grid);
+    el.append(box);
+  });
+});
+document.querySelectorAll('.gv .seg button[data-grp]').forEach((b) => b.addEventListener('click', () => {
+  window.gvState.grp = b.dataset.grp;
+  document.querySelectorAll('.gv .seg button[data-grp]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  dash.draw('groups');
+}));
+document.querySelectorAll('#only-ok').forEach((c) => c.addEventListener('change', () => { window.gvState.onlyOk = c.checked; dash.draw('groups'); }));
+</script>
+
+<script>
+// ---------- tables ----------
+window.gvGrp = (n) => /Sinh/.test(n || '') ? 'BT' : /Thực phẩm/.test(n || '') ? 'FT' : 'CE';
+window.gvCell = (tr, text, cls) => { const td = document.createElement('td'); if (cls) td.className = cls; td.textContent = text == null ? '' : String(text); tr.append(td); return td; };
+window.gvFail = (tb, cols, msg) => { tb.replaceChildren(); const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = cols; td.className = 'empty'; td.textContent = msg; tr.append(td); tb.append(tr); };
+window.gvKey = (...v) => v.map((x) => encodeURIComponent(String(x == null ? '' : x))).join(',');
+
+dash.draw('hk262body', (tb) => {
+  const d = dash.data('hk262');
+  if (d.status === 'error') return window.gvFail(tb, 12, 'Không tải được bản nháp HK262.');
+  tb.replaceChildren(); if (d.status !== 'ok') return;
+  d.data.forEach((r) => {
+    const tr = document.createElement('tr'); tr.dataset.key = window.gvKey(r.stt); tr.className = 'grow'; tr.style.setProperty('--g', `var(--c-${window.gvGrp(r.nganh)})`);
+    const c = window.gvCell;
+    c(tr, r.stt, 'num'); c(tr, r.ma_mh, 'nowrap'); c(tr, r.ten_mh); { const td = c(tr, ''); const dt = document.createElement('span'); dt.className = 'gdot'; td.append(dt, document.createTextNode(r.nganh || '')); } c(tr, r.khoa, 'nowrap'); c(tr, r.so_tiet, 'num');
+    c(tr, r.bat_dau || 'Khoa bổ sung', 'nowrap'); c(tr, r.ket_thuc || 'Khoa bổ sung', 'nowrap'); c(tr, r.ho_ten); c(tr, r.mstg || '—', 'nowrap');
+    const td = c(tr, ''); const s = document.createElement('span'); s.className = 'tag ' + (r.mstg ? 'good' : 'warn'); s.textContent = r.tinh_trang; td.append(s);
+    c(tr, r.ghi_chu, 'wide');
+    tb.append(tr);
+  });
+});
+
+dash.draw('hkkpibody', (tb) => {
+  const d = dash.data('hk262_kpi');
+  if (d.status === 'error') return window.gvFail(tb, 6, 'Không tải được bảng đối chiếu.');
+  tb.replaceChildren(); if (d.status !== 'ok') return;
+  d.data.forEach((r) => {
+    const tr = document.createElement('tr'); tr.dataset.key = window.gvKey(r.nganh, r.khoa); tr.className = 'grow'; tr.style.setProperty('--g', `var(--c-${window.gvGrp(r.nganh)})`);
+    const c = window.gvCell;
+    c(tr, r.nganh); c(tr, r.khoa, 'nowrap'); c(tr, r.so_mon, 'num'); c(tr, r.so_mon_neu_kip, 'num');
+    c(tr, r.thieu, 'num ' + (r.thieu > 0 ? 'miss' : 'met'));
+    c(tr, r.goi_y, 'wide');
+    tb.append(tr);
+  });
+});
+
+dash.draw('bosungbody', (tb) => {
+  const d = dash.data('hk262_bosung');
+  if (d.status === 'error') return window.gvFail(tb, 4, 'Không tải được danh sách cần bổ sung.');
+  tb.replaceChildren(); if (d.status !== 'ok') return;
+  d.data.forEach((r) => {
+    const tr = document.createElement('tr'); tr.dataset.key = window.gvKey(r.so);
+    const c = window.gvCell; c(tr, r.so, 'num'); c(tr, r.noi_dung); c(tr, r.ap_dung); c(tr, r.ghi_chu);
+    tb.append(tr);
+  });
+});
+
+dash.draw('gvbody', (tb) => {
+  const d = dash.data('gvtg'), h = dash.data('gv_huong');
+  if (d.status === 'error') return window.gvFail(tb, 9, 'Không tải được danh sách GVTG.');
+  tb.replaceChildren(); if (d.status !== 'ok') return;
+  const hm = new Map(((h.status === 'ok' && h.data) || []).map((r) => [r.ho_ten, r.huong]));
+  const st = window.gvState; const q = (st.q || '').toLowerCase();
+  const rows = d.data.filter((r) => {
+    const hu = hm.get(r.ho_ten) || '';
+    if (st.st === '__nohuong') { if (hu) return false; }
+    else if (st.st && r.trang_thai !== st.st) return false;
+    if (!q) return true;
+    return [r.mstg, r.ho_ten, r.co_quan, hu, r.trang_thai, r.nhan_xet, r.ghi_chu].join(' ').toLowerCase().includes(q);
+  });
+  window.gvShown = rows.length; window.gvTotal = d.data.length;
+  rows.forEach((r) => {
+    const tr = document.createElement('tr'); tr.dataset.key = window.gvKey(r.ho_ten);
+    const c = window.gvCell;
+    c(tr, r.mstg || '—', 'nowrap'); c(tr, r.ho_ten);
+    const ts = c(tr, ''); const s = document.createElement('span'); s.className = 'tag ' + (r.mstg ? 'good' : 'warn'); s.textContent = r.trang_thai; ts.append(s);
+    const hu = hm.get(r.ho_ten) || '';
+    const th = c(tr, '', 'nowrap');
+    if (hu) hu.split(', ').forEach((x) => { const sp = document.createElement('span'); const sug = x.endsWith('?'); sp.className = 'chip ' + (sug ? 'sug' : 'ok'); sp.style.borderLeft = `4px solid var(--c-${x.slice(0, 2)})`; sp.textContent = x.replace('?', ''); sp.title = sug ? 'Gợi ý – cần xác minh' : 'Đã có căn cứ'; th.append(sp, document.createTextNode(' ')); });
+    else th.textContent = '—';
+    c(tr, r.co_quan || '—', 'wide');
+    c(tr, r.gstg ? (r.gstg + (r.gstg_den ? ' (đến ' + r.gstg_den + ')' : '')) : '');
+    const nx = c(tr, '', 'wide');
+    if (r.nhan_xet) {
+      if (r.nhan_xet.length > 120) { const det = document.createElement('details'); const sm = document.createElement('summary'); sm.textContent = r.nhan_xet.slice(0, 110) + '…'; det.append(sm, document.createTextNode(r.nhan_xet)); nx.append(det); }
+      else nx.textContent = r.nhan_xet;
+    }
+    
+    c(tr, r.ghi_chu, 'wide');
+    tb.append(tr);
+  });
+  if (!rows.length) window.gvFail(tb, 9, 'Không có giảng viên nào khớp bộ lọc.');
+  dash.draw('gvcount');
+});
+dash.draw('gvcount', (el) => {
+  el.textContent = window.gvTotal ? `Đang hiện ${window.gvShown} / ${window.gvTotal} giảng viên` : '—';
+});
+document.querySelectorAll('#gv-search').forEach((i) => i.addEventListener('input', () => { window.gvState.q = i.value; dash.draw('gvbody'); }));
+document.querySelectorAll('#gv-status').forEach((s) => s.addEventListener('change', () => { window.gvState.st = s.value; dash.draw('gvbody'); }));
+
+dash.draw('kpibody', (tb) => {
+  const d = dash.data('kpi_nam');
+  if (d.status === 'error') return window.gvFail(tb, 8, 'Không tải được KPI.');
+  tb.replaceChildren(); if (d.status !== 'ok' || !d.data) return;
+  d.data.forEach((r) => {
+    const tr = document.createElement('tr'); tr.dataset.key = window.gvKey(r.nam);
+    const c = window.gvCell;
+    c(tr, r.nam); c(tr, r.luot_chi_tieu, 'num'); c(tr, r.luot_thuc_hien, 'num'); c(tr, r.luot_hk262 || '—', 'num');
+    const tdb = c(tr, '');
+    const bar = document.createElement('div'); bar.className = 'bar';
+    const pct = r.luot_chi_tieu ? Math.min(1, (r.luot_thuc_hien + r.luot_hk262) / r.luot_chi_tieu) : 0;
+    const sp = document.createElement('span'); sp.style.width = (pct * 100).toFixed(0) + '%'; sp.style.background = pct >= 1 ? 'var(--color-ok)' : pct >= 0.5 ? 'var(--color-warn)' : 'var(--color-bad)';
+    bar.append(sp); bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${Math.round(pct * 100)}% chỉ tiêu lượt (gồm dự kiến)`);
+    bar.title = `${Math.round(pct * 100)}% chỉ tiêu (gồm dự kiến HK262)`;
+    tdb.append(bar);
+    c(tr, r.mon_chi_tieu, 'num'); c(tr, r.mon_thuc_hien, 'num'); c(tr, r.mon_hk262 || '—', 'num');
+    tb.append(tr);
+  });
+});
+
+dash.draw('lsbody', (tb) => {
+  const d = dash.data('lichsu');
+  if (d.status === 'error') return window.gvFail(tb, 10, 'Không tải được lịch sử mời giảng.');
+  tb.replaceChildren(); if (d.status !== 'ok') return;
+  if (!d.data.length) return window.gvFail(tb, 10, 'Chưa có dòng nào trong lịch sử mời giảng.');
+  d.data.forEach((r) => {
+    const tr = document.createElement('tr'); tr.dataset.key = window.gvKey(r.hoc_ky, r.ma_mh, r.ho_ten);
+    const c = window.gvCell;
+    c(tr, r.hoc_ky); c(tr, r.ma_mh); c(tr, r.ten_mh); c(tr, r.nganh); c(tr, r.so_tiet, 'num'); c(tr, r.bat_dau, 'nowrap'); c(tr, r.ket_thuc, 'nowrap'); c(tr, r.ho_ten);
+    const td = c(tr, ''); const s = document.createElement('span'); s.className = 'tag ' + (r.da_day === 'C' ? 'good' : r.da_day === 'K' ? 'bad' : 'warn'); s.textContent = r.da_day; td.append(s);
+    c(tr, r.ghi_chu, 'wide');
+    tb.append(tr);
+  });
+});
+</script>
+
+<script>document.getElementById("built").textContent = window.GV_BUILT;</script>
+</body>
+</html>

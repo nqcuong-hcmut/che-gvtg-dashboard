@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GVTG / GVNN – Khoa Kỹ thuật Hóa học</title>
+<meta name="robots" content="noindex">
+<script src="d3.min.js"></script>
+<script src="data.js"></script>
+<style>
+:root{
+  --font-anthropic-sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-anthropic-serif:Georgia,"Times New Roman",serif;
+  --color-bg:#ffffff;--color-panel:#f7f7f5;--color-fg:#1f1f1e;--color-fg-muted:#6b6a66;--color-border-line:#e3e2de;
+  --color-ok:#2e9a5e;--color-warn:#c98a14;--color-bad:#c4453c;
+  --cds-text-secondary:#6b6a66;--cds-chart-axis:#b9b7b0;--cds-chart-grid:#ecebe7;
+  --cds-surface-popover:#ffffff;--cds-border:#e3e2de;--cds-shadow-popover:0 4px 16px rgba(0,0,0,.12);
+  --cds-font-size-title:2rem;--cds-font-size-heading:1.25rem;--cds-font-size-body:1rem;--cds-font-size-caption:.85rem;
+  --cds-font-weight-medium:600;--cds-radius:10px;
+  --cds-gap-xs:4px;--cds-gap-sm:8px;--cds-gap-md:12px;--cds-gap-lg:20px;--cds-gap-xl:32px;
+  --cds-pad-sm:6px;--cds-pad-md:10px;--cds-pad-lg:16px;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{
+  --color-bg:#1c1c1b;--color-panel:#262624;--color-fg:#ecebe7;--color-fg-muted:#a3a29c;--color-border-line:#3a3936;
+  --cds-text-secondary:#a3a29c;--cds-chart-axis:#5a5955;--cds-chart-grid:#33322f;--cds-surface-popover:#2b2b29;--cds-border:#3a3936;
+}}
+html,body{margin:0;background:var(--color-bg);color:var(--color-fg)}
+body{max-width:1280px;margin:0 auto;padding:24px 20px 48px}
+a{color:var(--c-CE,#2f6fd0)}
+.dash-select{font:inherit;font-size:var(--cds-font-size-caption);padding:4px 10px;border:1px solid var(--color-border-line);border-radius:999px;background:var(--color-bg);color:var(--color-fg)}
+.dash-skeleton{color:var(--color-fg-muted)}
+</style>
+<script>
+// Minimal stand-in for the dashboard runtime: named data sets, derived data (calc) and drawings (draw).
+window.dash = (function () {
+  const raw = window.GV_DATA || {}, calcs = {}, draws = {}, cache = {};
+  let ready = false;
+  function data(n) {
+    if (n in raw) return {status: 'ok', data: raw[n]};
+    if (cache[n]) return cache[n];
+    const c = calcs[n];
+    if (!c) return {status: 'error', data: null};
+    try { cache[n] = {status: 'ok', data: c.fn(...c.inputs.map((i) => data(i).data))}; }
+    catch (e) { console.error('calc', n, e); cache[n] = {status: 'error', data: null}; }
+    return cache[n];
+  }
+  function run(n) {
+    document.querySelectorAll('[data-draw="' + n + '"]').forEach((el) => { try { draws[n](el); } catch (e) { console.error('draw', n, e); } });
+  }
+  function draw(n, fn) { if (fn) { draws[n] = fn; if (ready) run(n); } else if (ready && draws[n]) run(n); }
+  document.addEventListener('DOMContentLoaded', () => { ready = true; Object.keys(draws).forEach(run); });
+  let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => draws.phu && run('phu'), 150); });
+  return {data, calc: (n, c) => { calcs[n] = c; }, draw};
+})();
+</script>
+</head>
+<body>
