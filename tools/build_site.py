@@ -1,10 +1,13 @@
 # Builds the public GitHub Pages copy of the invited-lecturer dashboard.
-# Usage: python3 build_site.py <Invited_Lecturers_Database.xlsx> <HK262 draft.xlsx> <output folder>
+# Usage: python3 build_site.py [<database.xlsx> <HK262 draft.xlsx> <output folder>]
+# With no arguments it builds from the project's master files into github-pages/site/.
 # The output folder gets index.html + data.js. Emails, phone numbers, birth dates and CV links are removed.
 import json, os, re, subprocess, sys, tempfile, datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
-DASH = os.path.join(HERE, '..', 'dashboard')
-db, hk, out = sys.argv[1], sys.argv[2], sys.argv[3]
+DASH = HERE if os.path.exists(os.path.join(HERE, 'build_data.py')) else os.path.join(HERE, '..', 'dashboard')
+P = '/mnt/project-files/'
+db, hk, out = (sys.argv[1:4] if len(sys.argv) > 3 else
+    [P + 'Database/Invited_Lecturers_Database.xlsx', P + 'OISP HK262/HK262_KTHH_Du thao DS mon moi giang GVNN.xlsx', os.path.join(HERE, 'site')])
 os.makedirs(out, exist_ok=True)
 tmp = tempfile.mkdtemp()
 subprocess.run([sys.executable, '-I', os.path.join(DASH, 'build_data.py'), db, hk, tmp], check=True)
