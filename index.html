@@ -150,13 +150,17 @@ window.dash = (function () {
 @media print{.gv .controls,.gv .nav{display:none}.gv .tw{overflow:visible}}
 .gv .nav a[aria-current="page"]{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
 .gv section[hidden]{display:none}
+.gv button.chip{font:inherit;font-size:var(--cds-font-size-caption);color:var(--color-fg);cursor:pointer}
+.gv button.chip[aria-expanded="true"]{outline:2px solid var(--g,var(--color-fg));outline-offset:1px}
+.gv .gv-info{border-top:1px dashed var(--color-border-line);padding-top:var(--cds-gap-sm);display:flex;flex-direction:column;gap:2px;font-size:var(--cds-font-size-caption)}
+.gv .gv-info[hidden]{display:none}
+.gv .warn-txt{color:var(--color-warn);font-weight:600}
 </style>
 
 <div class="gv">
   <header id="top" style="display:flex;flex-direction:column;gap:var(--cds-gap-sm)">
     <p class="muted">Khoa Kỹ thuật Hóa học · Trường ĐH Bách khoa – ĐHQG-HCM</p>
     <h1>Giảng viên thỉnh giảng &amp; GVNN theo nhóm ngành – hướng</h1>
-    <p class="lede">Giảng viên thỉnh giảng và giảng viên nước ngoài của Khoa theo ba nhóm ngành CE, BT, FT: hướng chuyên môn, kế hoạch mời giảng HK262 và KPI. Chọn một mục bên dưới để xem chi tiết.</p>
     <nav class="nav" aria-label="Mục lục">
       <a href="#sec-tongquan">Tổng quan</a>
       <a href="#sec-huong">Nhóm – hướng – môn</a>
@@ -306,7 +310,7 @@ window.dash = (function () {
     </div>
   </section>
 
-  <p class="muted" id="cap-nhat">Cập nhật lần cuối: <span id="built">18/12/2026 12:43</span> (giờ Việt Nam)</p>
+  <p class="muted" id="cap-nhat">Cập nhật lần cuối: <span id="built">19/12/2026 07:46</span> (giờ Việt Nam)</p>
 </div>
 
 <script>
@@ -506,21 +510,27 @@ dash.draw('groups', (el) => {
       c.append(ul);
       const links = L.data.filter((l) => l.ma_huong === t.ma_huong && (!st.onlyOk || window.gvVerified(l.muc_do)));
       const chips = mk('div', 'chips');
+      const info = mk('div', 'gv-info'); info.hidden = true;
       links.forEach((l) => {
         const ok = window.gvVerified(l.muc_do);
-        const ch = mk('span', 'chip ' + (ok ? 'ok' : 'sug'), l.ho_ten);
-        ch.title = (ok ? 'Đã có căn cứ' : 'Gợi ý – cần xác minh') + (l.mon ? ' · ' + l.mon : '') + (l.can_cu ? ' · ' + l.can_cu : '');
+        const ch = mk('button', 'chip ' + (ok ? 'ok' : 'sug'), l.ho_ten);
+        ch.type = 'button'; ch.setAttribute('aria-expanded', 'false');
+        ch.title = 'Bấm để xem môn có thể dạy và căn cứ';
+        ch.addEventListener('click', () => {
+          const wasOpen = ch.getAttribute('aria-expanded') === 'true';
+          chips.querySelectorAll('button.chip').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+          if (wasOpen) { info.hidden = true; return; }
+          ch.setAttribute('aria-expanded', 'true');
+          info.replaceChildren(mk('b', null, l.ho_ten),
+            mk('div', null, 'Môn có thể dạy: ' + (l.mon || '—')),
+            mk('div', 'muted', 'Căn cứ: ' + (l.can_cu || 'chưa ghi căn cứ')));
+          if (!ok) info.append(mk('div', 'warn-txt', 'Gợi ý – cần xác minh'));
+          info.hidden = false;
+        });
         chips.append(ch);
       });
       if (!links.length) chips.append(mk('span', 'empty', st.onlyOk ? 'Chưa có GVTG có căn cứ' : 'Chưa có GVTG liên kết'));
-      c.append(chips);
-      const det = links.filter((l) => l.mon || l.can_cu);
-      if (det.length) {
-        const d = mk('details'); d.append(mk('summary', 'muted', 'Môn có thể dạy & căn cứ'));
-        const ul2 = mk('ul');
-        det.forEach((l) => { ul2.append(mk('li', null, `${l.ho_ten}: ${l.mon || '—'} (${l.can_cu || 'chưa ghi căn cứ'})${window.gvVerified(l.muc_do) ? '' : ' – GỢI Ý, CẦN XÁC MINH'}`)); });
-        d.append(ul2); c.append(d);
-      }
+      c.append(chips, info);
       grid.append(c);
     });
     box.append(grid);
