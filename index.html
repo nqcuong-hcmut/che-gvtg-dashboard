@@ -208,7 +208,7 @@ window.dash = (function () {
 
     <div class="card" id="chart-phu" data-embeddable>
       <h3>Số GVTG liên kết với từng hướng</h3>
-      <p class="muted" style="margin:4px 0 8px">Mỗi thanh là một hướng; số ở cuối thanh là số môn của hướng đó.</p>
+      <p class="muted" style="margin:4px 0 8px">Mỗi thanh là một hướng; độ dài thanh và số ở cuối thanh là số GVTG liên kết. Rê chuột lên thanh để xem số môn.</p>
       <div class="legend">
         <span><span class="sw" style="background:var(--c-CE)"></span>CE</span><span><span class="sw" style="background:var(--c-BT)"></span>BT</span><span><span class="sw" style="background:var(--c-FT)"></span>FT</span><span>Thanh đặc = đã có căn cứ (hồ sơ hoặc nhận xét của Khoa)</span>
         <span><span class="sw sug"></span>Gợi ý – cần xác minh (theo đơn vị công tác, chưa đối chiếu CV)</span>
@@ -310,7 +310,7 @@ window.dash = (function () {
     </div>
   </section>
 
-  <p class="muted" id="cap-nhat">Cập nhật lần cuối: <span id="built">19/12/2026 07:46</span> (giờ Việt Nam)</p>
+  <p class="muted" id="cap-nhat">Cập nhật lần cuối: <span id="built">19/12/2026 07:55</span> (giờ Việt Nam)</p>
 </div>
 
 <script>
@@ -428,7 +428,7 @@ dash.draw('phu', (el) => {
   const lab = (r) => short ? r.ma_huong : (r.ma_huong + ' · ' + (r.huong.length > 46 ? r.huong.slice(0, 44) + '…' : r.huong));
   const probe = svg.append('g');
   let left = 0;
-  rows.forEach((r) => { const t = probe.append('text').text(lab(r)); left = Math.max(left, t.node().getComputedTextLength()); });
+  rows.forEach((r) => { const t = probe.append('text').style('font-weight', 600).text(lab(r)); left = Math.max(left, t.node().getComputedTextLength()); });
   probe.remove();
   left = Math.min(left + 10, W * 0.55);
   const right = 70;
@@ -456,7 +456,8 @@ dash.draw('phu', (el) => {
     .style('fill', (r) => `color-mix(in srgb, var(--c-${r.nhom}) 18%, transparent)`).style('stroke', 'var(--color-warn)').style('stroke-width', 1.5).style('stroke-dasharray', '3 2');
   g.selectAll('text.n').data(rows).join('text').attr('class', 'n')
     .attr('x', (r) => x(r.gv_can_cu + r.gv_goi_y) + 6).attr('y', (r) => y(r.ma_huong) + y.bandwidth() / 2).attr('dy', '0.35em')
-    .text((r) => (r.gv_can_cu + r.gv_goi_y === 0 ? 'chưa có GVTG · ' : '') + r.so_mon + ' môn');
+    .text((r) => { const n = r.gv_can_cu + r.gv_goi_y; return n === 0 ? 'chưa có GVTG' : n + ' GVTG'; });
+  svg.append('text').attr('x', W - right).attr('y', H - 2).attr('text-anchor', 'end').text('Số GVTG');
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; el.append(tip);
   g.selectAll('rect.hit').data(rows).join('rect').attr('class', 'hit')
     .attr('x', 0).attr('width', W).attr('y', (r) => y(r.ma_huong) - 2).attr('height', y.bandwidth() + 4)
