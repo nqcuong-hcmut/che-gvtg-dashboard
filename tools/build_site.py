@@ -36,7 +36,7 @@ body = re.sub(r"const cv = c\(tr, ''\);\s*\n\s*if \(/\^https\?.*?\n", '\n', body
 body = body.replace('Email, số điện thoại và ngày sinh không đưa lên trang này',
                     'Email, số điện thoại, ngày sinh và CV không đưa lên trang công khai này')
 body = re.sub(r'<span id="built">[^<]*</span>', '<span id="built">' + stamp + '</span>', body)
-head = open(os.path.join(HERE, 'shell_head.html')).read()
+head = open(os.path.join(HERE, 'shell_head.html')).read().replace('src="data.js"', 'src="data.js?v=' + datetime.datetime.now().strftime('%Y%m%d%H%M%S') + '"')
 open(os.path.join(out, 'index.html'), 'w').write(head + body + '\n</body>\n</html>\n')
 # Final check: nothing that looks like an email may remain.
 left = EMAIL.findall(open(os.path.join(out, 'data.js')).read())
