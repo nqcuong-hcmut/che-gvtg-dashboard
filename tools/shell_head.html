@@ -50,7 +50,7 @@ window.dash = (function () {
   }
   function draw(n, fn) { if (fn) { draws[n] = fn; if (ready) run(n); } else if (ready && draws[n]) run(n); }
   document.addEventListener('DOMContentLoaded', () => { ready = true; Object.keys(draws).forEach(run); });
-  let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => draws.phu && run('phu'), 150); });
+  let t; window.addEventListener('resize', () => { clearTimeout(t); t = 0; });
   function setLink(id) { try { history.replaceState(null, '', '#' + id); } catch (e) {} }
   return {data, calc: (n, c) => { calcs[n] = c; }, draw, setLink};
 })();

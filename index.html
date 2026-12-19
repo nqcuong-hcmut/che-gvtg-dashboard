@@ -50,7 +50,7 @@ window.dash = (function () {
   }
   function draw(n, fn) { if (fn) { draws[n] = fn; if (ready) run(n); } else if (ready && draws[n]) run(n); }
   document.addEventListener('DOMContentLoaded', () => { ready = true; Object.keys(draws).forEach(run); });
-  let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => draws.phu && run('phu'), 150); });
+  let t; window.addEventListener('resize', () => { clearTimeout(t); t = 0; });
   function setLink(id) { try { history.replaceState(null, '', '#' + id); } catch (e) {} }
   return {data, calc: (n, c) => { calcs[n] = c; }, draw, setLink};
 })();
@@ -155,6 +155,7 @@ window.dash = (function () {
 .gv .gv-info{border-top:1px dashed var(--color-border-line);padding-top:var(--cds-gap-sm);display:flex;flex-direction:column;gap:2px;font-size:var(--cds-font-size-caption)}
 .gv .gv-info[hidden]{display:none}
 .gv .warn-txt{color:var(--color-warn);font-weight:600}
+.gv .code-badge{display:inline-block;color:#fff;background:var(--g,var(--color-fg-muted));border-radius:4px;padding:0 7px;font-weight:600}
 </style>
 
 <div class="gv">
@@ -207,13 +208,14 @@ window.dash = (function () {
     </div>
 
     <div class="card" id="chart-phu" data-embeddable>
-      <h3>Số GVTG liên kết với từng hướng</h3>
-      <p class="muted" style="margin:4px 0 8px">Mỗi thanh là một hướng; độ dài thanh và số ở cuối thanh là số GVTG liên kết. Rê chuột lên thanh để xem số môn.</p>
-      <div class="legend">
-        <span><span class="sw" style="background:var(--c-CE)"></span>CE</span><span><span class="sw" style="background:var(--c-BT)"></span>BT</span><span><span class="sw" style="background:var(--c-FT)"></span>FT</span><span>Thanh đặc = đã có căn cứ (hồ sơ hoặc nhận xét của Khoa)</span>
-        <span><span class="sw sug"></span>Gợi ý – cần xác minh (theo đơn vị công tác, chưa đối chiếu CV)</span>
+      <h3>GVTG theo từng hướng</h3>
+      <p class="muted" style="margin:4px 0 8px">Mỗi dòng là một hướng. “Có căn cứ”: đã có hồ sơ hoặc nhận xét của Khoa. “Gợi ý”: suy từ đơn vị công tác, cần bộ môn xác minh.</p>
+      <div class="tw">
+        <table data-source="phu_huong" data-row-key="ma_huong">
+          <thead><tr><th data-field="ma_huong">Mã</th><th data-field="huong">Hướng</th><th data-field="so_mon" class="num">Số môn</th><th data-field="gv_can_cu" class="num">GVTG có căn cứ</th><th data-field="gv_goi_y" class="num">GVTG gợi ý</th><th>Tình trạng</th></tr></thead>
+          <tbody data-draw="phu"></tbody>
+        </table>
       </div>
-      <div class="chart" data-source="phu_huong" data-draw="phu"></div>
     </div>
   </section>
 
@@ -310,7 +312,7 @@ window.dash = (function () {
     </div>
   </section>
 
-  <p class="muted" id="cap-nhat">Cập nhật lần cuối: <span id="built">19/12/2026 07:55</span> (giờ Việt Nam)</p>
+  <p class="muted" id="cap-nhat">Cập nhật lần cuối: <span id="built">19/12/2026 07:57</span> (giờ Việt Nam)</p>
 </div>
 
 <script>
@@ -413,68 +415,25 @@ const fmt = d3.format(',');
 </script>
 
 <script>
-// ---------- coverage chart ----------
-dash.draw('phu', (el) => {
+// ---------- coverage table ----------
+dash.draw('phu', (tb) => {
   const d = dash.data('phu_huong');
-  el.replaceChildren();
-  if (d.status === 'error') { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Không tải được dữ liệu cho biểu đồ này.'; el.append(p); return; }
-  if (d.status !== 'ok' || !d.data || !d.data.length) { el.textContent = '—'; return; }
-  const rows = d.data;
-  const W = Math.max(280, el.clientWidth), rowH = 24, top = 4, bottom = 22;
-  const svg = d3.select(el).append('svg').attr('width', W).attr('role', 'img')
-    .attr('aria-label', 'Số GVTG đã có căn cứ và gợi ý theo từng hướng');
-  const labels = rows.map((r) => r.ma_huong + ' · ' + r.huong);
-  const short = W < 560;
-  const lab = (r) => short ? r.ma_huong : (r.ma_huong + ' · ' + (r.huong.length > 46 ? r.huong.slice(0, 44) + '…' : r.huong));
-  const probe = svg.append('g');
-  let left = 0;
-  rows.forEach((r) => { const t = probe.append('text').style('font-weight', 600).text(lab(r)); left = Math.max(left, t.node().getComputedTextLength()); });
-  probe.remove();
-  left = Math.min(left + 10, W * 0.55);
-  const right = 70;
-  const H = top + rows.length * rowH + bottom;
-  svg.attr('height', H);
-  const max = d3.max(rows, (r) => r.gv_can_cu + r.gv_goi_y) || 1;
-  const x = d3.scaleLinear().domain([0, Math.max(max, 3)]).range([left, W - right]);
-  const y = d3.scaleBand().domain(rows.map((r) => r.ma_huong)).range([top, top + rows.length * rowH]).padding(0.25);
-  svg.append('g').attr('transform', `translate(0,${top + rows.length * rowH})`)
-    .call(d3.axisBottom(x).ticks(Math.min(Math.max(max, 3), 6)).tickFormat(d3.format('d')).tickSizeOuter(0))
-    .call((g) => g.selectAll('line,path').style('stroke', 'var(--cds-chart-axis)'));
-  svg.append('g').selectAll('line').data(x.ticks(Math.min(Math.max(max, 3), 6))).join('line')
-    .attr('x1', (t) => x(t)).attr('x2', (t) => x(t)).attr('y1', top).attr('y2', top + rows.length * rowH)
-    .style('stroke', 'var(--cds-chart-grid)');
-  const g = svg.append('g');
-  g.selectAll('text.lab').data(rows).join('text').attr('class', 'lab')
-    .attr('x', left - 8).attr('y', (r) => y(r.ma_huong) + y.bandwidth() / 2).attr('dy', '0.35em').attr('text-anchor', 'end')
-    .text(lab).style('fill', (r) => `var(--c-${r.nhom})`).style('font-weight', 600);
-  g.selectAll('rect.ok').data(rows).join('rect').attr('class', 'ok')
-    .attr('x', x(0)).attr('y', (r) => y(r.ma_huong)).attr('height', y.bandwidth())
-    .attr('width', (r) => x(r.gv_can_cu) - x(0)).style('fill', (r) => `var(--c-${r.nhom})`).attr('rx', 2);
-  g.selectAll('rect.sug').data(rows).join('rect').attr('class', 'sug')
-    .attr('x', (r) => x(r.gv_can_cu) + 0.75).attr('y', (r) => y(r.ma_huong) + 0.75).attr('height', Math.max(0, y.bandwidth() - 1.5))
-    .attr('width', (r) => Math.max(0, x(r.gv_can_cu + r.gv_goi_y) - x(r.gv_can_cu) - 1.5))
-    .style('fill', (r) => `color-mix(in srgb, var(--c-${r.nhom}) 18%, transparent)`).style('stroke', 'var(--color-warn)').style('stroke-width', 1.5).style('stroke-dasharray', '3 2');
-  g.selectAll('text.n').data(rows).join('text').attr('class', 'n')
-    .attr('x', (r) => x(r.gv_can_cu + r.gv_goi_y) + 6).attr('y', (r) => y(r.ma_huong) + y.bandwidth() / 2).attr('dy', '0.35em')
-    .text((r) => { const n = r.gv_can_cu + r.gv_goi_y; return n === 0 ? 'chưa có GVTG' : n + ' GVTG'; });
-  svg.append('text').attr('x', W - right).attr('y', H - 2).attr('text-anchor', 'end').text('Số GVTG');
-  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; el.append(tip);
-  g.selectAll('rect.hit').data(rows).join('rect').attr('class', 'hit')
-    .attr('x', 0).attr('width', W).attr('y', (r) => y(r.ma_huong) - 2).attr('height', y.bandwidth() + 4)
-    .style('fill', 'transparent')
-    .on('pointermove', (ev, r) => {
-      tip.replaceChildren();
-      const b = document.createElement('b'); b.textContent = r.ma_huong + ' · ' + r.huong; tip.append(b);
-      [['Môn', r.so_mon], ['GVTG đã có căn cứ', r.gv_can_cu], ['GVTG gợi ý – cần xác minh', r.gv_goi_y]].forEach(([k, v]) => {
-        const div = document.createElement('div'); div.textContent = k + ': ' + v; tip.append(div);
-      });
-      tip.hidden = false;
-      const [mx, my] = d3.pointer(ev, el);
-      const tw = tip.offsetWidth;
-      tip.style.left = Math.min(Math.max(0, mx + 12), el.clientWidth - tw) + 'px';
-      tip.style.top = (my + 14) + 'px';
-    })
-    .on('pointerleave', () => { tip.hidden = true; });
+  if (d.status === 'error') return window.gvFail(tb, 6, 'Không tải được bảng độ phủ.');
+  tb.replaceChildren(); if (d.status !== 'ok' || !d.data) return;
+  d.data.forEach((r) => {
+    const tr = document.createElement('tr'); tr.dataset.key = window.gvKey(r.ma_huong); tr.className = 'grow'; tr.style.setProperty('--g', `var(--c-${r.nhom})`);
+    const c = window.gvCell;
+    const tc = c(tr, '', 'nowrap'); const code = document.createElement('span'); code.className = 'code-badge'; code.textContent = r.ma_huong; tc.append(code);
+    c(tr, r.huong); c(tr, r.so_mon, 'num');
+    c(tr, r.gv_can_cu, 'num' + (r.gv_can_cu ? ' met' : ''));
+    c(tr, r.gv_goi_y, 'num');
+    const ts = c(tr, '', 'nowrap'); const t = document.createElement('span');
+    if (r.gv_can_cu) { t.className = 'tag good'; t.textContent = 'Đã có GVTG'; }
+    else if (r.gv_goi_y) { t.className = 'tag warn'; t.textContent = 'Chỉ có gợi ý'; }
+    else { t.className = 'tag bad'; t.textContent = 'Chưa có GVTG'; }
+    ts.append(t);
+    tb.append(tr);
+  });
 });
 
 // ---------- groups / topics ----------
@@ -682,7 +641,6 @@ dash.draw('lsbody', (tb) => {
     const all = id === 'sec-tongquan';
     secs.forEach((s) => { s.hidden = s.id !== id; });
     links.forEach((a) => { if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    if (all && window.dash) dash.draw('phu');
   }
   links.forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
